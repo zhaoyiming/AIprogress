@@ -1,0 +1,40 @@
+# 构建产物
+.build/
+dist/
+DerivedData/
+
+# Xcode 用户数据
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+# macOS
+.DS_Store
+
+# Signing, local credentials and app data
+.env
+.env.*
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.p8
+*.pem
+*.key
+*.xcconfig
+*.entitlements.local
+*.app/
+*.appex/
+*.dSYM/
+*.xcarchive/
+*.log
+*.backup/
+credentials.json
+plans-v1.json
+plans-refresh
+quota-snapshot.json
+enabled-sources.json
+.swiftpm/
+quota-cache.json
+*.xcuserdatad/
+*.xcworkspace/xcuserdata/

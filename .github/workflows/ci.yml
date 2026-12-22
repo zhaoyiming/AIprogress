@@ -1,0 +1,26 @@
+name: macOS
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test QuotaCore against local fixtures
+        run: ./scripts/test.sh
+      - name: Build Swift package
+        run: swift build
+      - name: Build app and WidgetKit extension without signing
+        run: |
+          NO_SIGN=1 LOCAL_COMPACT=1 ./scripts/build.sh
+          test -x dist/AIprogress.app/Contents/MacOS/AIprogress
+          test -x dist/AIprogress.app/Contents/PlugIns/QuotaWidget.appex/Contents/MacOS/QuotaWidget
