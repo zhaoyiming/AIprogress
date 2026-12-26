@@ -1,8 +1,10 @@
 # AIprogress
 
+[English](README_en.md) · **简体中文**
+
 在 Mac 桌面查看 Codex 和 Antigravity 的剩余额度、重置时间，以及 DeepSeek API 余额。支持小号和中号原生小组件。
 
-Native macOS widgets for Codex and Antigravity quotas and DeepSeek balance, built with SwiftUI and WidgetKit.
+[安装](#安装)　·　[数据来源](#数据来源)　·　[凭据与隐私](#凭据与隐私)　·　[开发与验证](#开发与验证)
 
 ![小号与中号小组件，使用模拟额度和余额](docs/images/widget-preview.png)
 
