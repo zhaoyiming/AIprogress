@@ -39,7 +39,8 @@ open AIprogress.xcodeproj
 ## 凭据与隐私
 
 - Codex 和 Antigravity 使用本机已登录的命令行工具。小组件读取整理后的额度快照。
-- 手动输入的 API Key 和 Cookie 会以**未加密的 JSON** 存在本机小组件容器的 `credentials.json`，文件权限为 `0600`。同一用户权限下的程序仍可能读取它。请勿将该文件、登录凭据或含真实余额的截图提交到仓库或 Issue。
+- 签名构建可在 Xcode 为主应用和小组件同时启用 **Keychain Sharing**，指定同一访问组 `$(AppIdentifierPrefix)io.github.zhaoyiming.AIprogress.shared` 并匹配签名描述文件。退出旧版，先打开主应用。应用将凭据写入钥匙串并回读验证，确认一致才移除原 JSON。冲突副本会保留。升级时请保持访问组不变。
+- 无上述权限的构建沿用本地文件。启用钥匙串后会阻止回退写入。手动输入的 API Key 和 Cookie 会以**未加密的 JSON** 存在本机小组件容器的 `credentials.json`，文件权限为 `0600`。同一用户权限下的程序仍可能读取它。请勿将该文件、登录凭据或含真实余额的截图提交到仓库或 Issue。
 - 查询时各数据源会访问对应服务。预览脚本使用虚构数据，无需登录。
 
 ## 开发与验证

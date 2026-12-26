@@ -39,7 +39,8 @@ With Codex or Antigravity enabled, closing the window keeps the app running in t
 ## Credentials and privacy
 
 - Codex and Antigravity use authenticated local command-line tools. The widget reads quota snapshots.
-- The app stores manually entered API keys and cookies in **unencrypted JSON** in the widget container's `credentials.json`, mode `0600`. Other programs running as your account may read it. Keep credentials and real balance screenshots out of commits and issues.
+- For signed builds, add **Keychain Sharing** in Xcode to both the app and the widget. Use the same group `$(AppIdentifierPrefix)io.github.zhaoyiming.AIprogress.shared` and matching profiles. Quit old copies and open the app first. It imports the manual credentials, verifies the Keychain readback, then removes matching JSON files. Conflicting copies are preserved. Restore the same signing group on updates.
+- Builds without this entitlement retain the local file backend. After Keychain activation the app refuses to fall back to file writes. The app stores manually entered API keys and cookies in **unencrypted JSON** in the widget container's `credentials.json`, mode `0600`. Other programs running as your account may read it. Keep credentials and real balance screenshots out of commits and issues.
 - Each provider contacts its service. The preview script uses simulated data and requires no login.
 
 ## Development

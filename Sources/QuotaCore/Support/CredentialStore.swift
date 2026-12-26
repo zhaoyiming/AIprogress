@@ -1,17 +1,116 @@
 import Foundation
 import Darwin
+import Security
 
-/// 凭据存储。
-///
-/// **为什么不用钥匙串。** 凭据（控制台会话 Cookie）等价于登录态，直觉上应该放钥匙串。
-/// 但钥匙串是按**代码签名**识别调用方的：本项目由使用者各自本地构建、各用自己的证书签名，
-/// 每次重新编译签名都会变，macOS 就把程序当成另一个应用，每次启动都弹一次系统密码框。
-/// 那个交互没法接受，所以改用文件。
-///
-/// **为什么放在共享容器而不是 Application Support。** 小组件要能**自己**抓数据
-/// （像天气小组件那样，不依赖主应用运行），就必须读得到凭据。共享容器正是主应用与
-/// 小组件都能访问的位置，于是凭据放这里，两边共用同一份。
+/// Shared Keychain for provisioned builds, protected local files for legacy builds.
 public enum CredentialStore {
+    typealias Entries = [String: [String: String]]
+
+    // The app and its extension must share a provisioned access group.
+    // Only the host imports legacy files. The widget is a reader.
+    private static var sharedGroup: String? {
+        guard let task = SecTaskCreateFromSelf(nil),
+              let groups = SecTaskCopyValueForEntitlement(
+                task, "keychain-access-groups" as CFString, nil) as? [String]
+        else { return nil }
+        return groups.first { $0.hasSuffix(".io.github.zhaoyiming.AIprogress.shared") }
+    }
+
+    private struct Vault {
+        let group: String
+
+        var query: [String: Any] {
+            [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: "io.github.zhaoyiming.AIprogress",
+                kSecAttrAccount as String: "manual-providers-v1",
+                kSecAttrAccessGroup as String: group,
+                kSecUseDataProtectionKeychain as String: true,
+            ]
+        }
+
+        func read() throws -> Entries? {
+            var request = query
+            request[kSecReturnData as String] = true
+            request[kSecMatchLimit as String] = kSecMatchLimitOne
+            var result: CFTypeRef?
+            let status = SecItemCopyMatching(request as CFDictionary, &result)
+            if status == errSecItemNotFound { return nil }
+            guard status == errSecSuccess, let data = result as? Data else {
+                throw CredentialError.storageUnavailable
+            }
+            return try JSONDecoder().decode(Entries.self, from: data)
+        }
+
+        func write(_ entries: Entries, create: Bool) throws {
+            let payload = try JSONEncoder().encode(entries)
+            let attrs: [String: Any] = [
+                kSecValueData as String: payload,
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            ]
+            let status: OSStatus
+            if create {
+                status = SecItemAdd(query.merging(attrs) { _, value in value } as CFDictionary, nil)
+            } else {
+                status = SecItemUpdate(query as CFDictionary, attrs as CFDictionary)
+            }
+            guard status == errSecSuccess else { throw CredentialError.storageUnavailable }
+        }
+    }
+
+    static func migrate(
+        sources: [URL], read: () throws -> Entries?, create: (Entries) throws -> Void
+    ) throws -> Entries? {
+        let existing = try read()
+        let files = sources.filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard let first = files.first else { return existing }
+        let sourceData = try Data(contentsOf: first)
+        let source = try JSONDecoder().decode(Entries.self, from: sourceData)
+        // A different existing value must never be overwritten or silently deleted.
+        for url in files.dropFirst() {
+            let other = try JSONDecoder().decode(Entries.self, from: Data(contentsOf: url))
+            guard other == source else { throw CredentialError.conflictingCopies }
+        }
+        if let existing {
+            guard existing == source else { throw CredentialError.conflictingCopies }
+        } else {
+            try create(source)
+        }
+        guard try read() == source else { throw CredentialError.storageUnavailable }
+        for url in files {
+            guard try JSONDecoder().decode(Entries.self, from: Data(contentsOf: url)) == source else {
+                throw CredentialError.conflictingCopies
+            }
+            try FileManager.default.removeItem(at: url)
+        }
+        return source
+    }
+
+    private static var marker: URL? {
+        SharedStore.containerURL?.appendingPathComponent(".keychain-enabled")
+    }
+
+    private static func stored() throws -> Entries? {
+        if let group = sharedGroup {
+            let vault = Vault(group: group)
+            if Bundle.main.bundleURL.pathExtension == "appex" { return try vault.read() }
+            guard let marker, let fileURL else { throw CredentialError.storageUnavailable }
+            if !FileManager.default.fileExists(atPath: marker.path) {
+                try Data().write(to: marker, options: .atomic)
+            }
+            return try migrate(
+                sources: [fileURL, legacyFileURL].compactMap { $0 }, read: vault.read,
+                create: { try vault.write($0, create: true) })
+        }
+        guard let marker, !FileManager.default.fileExists(atPath: marker.path) else {
+            throw CredentialError.storageUnavailable
+        }
+        let (entries, failed) = loadAll(from: fileURL, legacyURL: legacyFileURL)
+        guard !failed else { throw CredentialError.storageUnavailable }
+        return entries
+    }
+
+
     private static let fileName = "credentials.json"
 
     private static var fileURL: URL? {
@@ -36,7 +135,7 @@ public enum CredentialStore {
             .appendingPathComponent(fileName)
     }
 
-    /// 所有 Provider 的凭据，按 ProviderID 索引。带 URL 参数是为了单测，生产路径用上面的默认值。
+    /// 旧版文件读取入口，供兼容模式与测试使用。
     /// 返回 (credentials, loadFailed)：loadFailed 表示文件读失败或解析失败，调用方据此区分「真的没凭据」和「读不出来」。
     static func loadAll(from fileURL: URL?, legacyURL: URL?) -> (credentials: [String: [String: String]], loadFailed: Bool) {
         if let fileURL,
@@ -89,7 +188,7 @@ public enum CredentialStore {
     }
 
     public static func loadCredential(for providerID: ProviderID) -> ProviderCredential {
-        loadCredential(for: providerID, from: fileURL, legacyURL: legacyFileURL)
+        loadAllCredentials()[providerID.rawValue] ?? ProviderCredential()
     }
 
     static func loadCredential(
@@ -106,12 +205,17 @@ public enum CredentialStore {
     /// 「检查哪些来源已配置」的调用点（小组件渲染、凭据发布、启动合并）原先按来源逐个
     /// 调 `loadCredential`，同一个 JSON 文件被重复读 N 次。这里只做一次磁盘 IO。
     static func loadAllCredentials() -> [String: ProviderCredential] {
-        loadAllCredentials(from: fileURL, legacyURL: legacyFileURL).credentials
+        loadAllCredentialsWithStatus().credentials
     }
 
     /// 默认路径 + 读取状态。发布逻辑需要区分「读失败」和「真的没凭据」。
     static func loadAllCredentialsWithStatus() -> (credentials: [String: ProviderCredential], loadFailed: Bool) {
-        loadAllCredentials(from: fileURL, legacyURL: legacyFileURL)
+        do {
+            let entries = try stored() ?? [:]
+            return (entries.mapValues(ProviderCredential.init), false)
+        } catch {
+            return ([:], true)
+        }
     }
 
     static func loadAllCredentials(
@@ -123,7 +227,16 @@ public enum CredentialStore {
     }
 
     public static func save(_ credential: ProviderCredential, for providerID: ProviderID) throws {
-        try save(credential, for: providerID, to: fileURL, legacyURL: legacyFileURL)
+        let current = try stored()
+        var updated = current ?? [:]
+        let values = credential.allValues
+        updated[providerID.rawValue] = values.isEmpty ? nil : values
+        guard updated != (current ?? [:]) else { return }
+        if let group = sharedGroup {
+            try Vault(group: group).write(updated, create: current == nil)
+        } else {
+            try persist(updated, to: fileURL)
+        }
     }
 
     static func save(
@@ -144,7 +257,7 @@ public enum CredentialStore {
     }
 
     public static func delete(for providerID: ProviderID) {
-        delete(for: providerID, from: fileURL, legacyURL: legacyFileURL)
+        try? save(ProviderCredential(), for: providerID)
     }
 
     static func delete(for providerID: ProviderID, from fileURL: URL?, legacyURL: URL?) {
@@ -155,10 +268,13 @@ public enum CredentialStore {
     }
 
     public enum CredentialError: LocalizedError {
-        case storageUnavailable
+        case storageUnavailable\n        case conflictingCopies
 
         public var errorDescription: String? {
-            "找不到可写的应用数据目录，无法保存凭据。"
+            switch self {
+            case .storageUnavailable: return "无法访问凭据。请检查钥匙串共享设置和本地目录权限。"
+            case .conflictingCopies: return "凭据副本存在差异。请先核对，所有副本均已保留。"
+            }
         }
     }
 }

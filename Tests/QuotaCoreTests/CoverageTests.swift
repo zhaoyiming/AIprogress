@@ -5,6 +5,8 @@ import Foundation
 /// 千问/Cursor 的边角解析、网关错误分类、模型辅助代码。
 enum CredentialStoreTests {
     static let suite = TestSuite("凭据文件存储", [
+        ("钥匙串回读一致后才移除原件", testVerifiedMigration),
+        ("钥匙串冲突或回读失败时保留原件", testMigrationFailure),
         ("保存/读取凭据并收紧到 0600", testSaveLoadRoundTripAndPermissions),
         ("空凭据会移除对应来源", testEmptyCredentialRemovesProvider),
         ("删除只影响目标来源", testDeleteOnlyRemovesTarget),
@@ -16,6 +18,31 @@ enum CredentialStoreTests {
         ("批量读取损坏文件时报 loadFailed", testLoadAllCredentialsReportsCorruption),
         ("没有可写路径时报 storageUnavailable", testStorageUnavailable),
     ])
+
+    static func testVerifiedMigration() throws {
+        let file = temporaryFile("vault-ok")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let example = ["example": ["field": "dummy"]]
+        try write(example, to: file)
+        var saved: CredentialStore.Entries?
+        let entries = try CredentialStore.migrate(
+            sources: [file], read: { saved }, create: { saved = $0 })
+        try Expect.isTrue(entries == example && !FileManager.default.fileExists(atPath: file.path))
+    }
+
+    static func testMigrationFailure() throws {
+        let file = temporaryFile("vault-fail")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try write(["example": ["field": "dummy"]], to: file)
+        for conflict in [true, false] {
+            var rejected = false
+            do {
+                _ = try CredentialStore.migrate(
+                    sources: [file], read: { conflict ? [:] : nil }, create: { _ in })
+            } catch { rejected = true }
+            try Expect.isTrue(rejected && FileManager.default.fileExists(atPath: file.path))
+        }
+    }
 
     private static func temporaryFile(_ name: String) -> URL {
         FileManager.default.temporaryDirectory
@@ -355,6 +382,31 @@ enum CredentialLoadFailureTests {
         { try MainActor.assumeIsolated(body) }
     }
 
+    static func testVerifiedMigration() throws {
+        let file = temporaryFile("vault-ok")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let example = ["example": ["field": "dummy"]]
+        try write(example, to: file)
+        var saved: CredentialStore.Entries?
+        let entries = try CredentialStore.migrate(
+            sources: [file], read: { saved }, create: { saved = $0 })
+        try Expect.isTrue(entries == example && !FileManager.default.fileExists(atPath: file.path))
+    }
+
+    static func testMigrationFailure() throws {
+        let file = temporaryFile("vault-fail")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try write(["example": ["field": "dummy"]], to: file)
+        for conflict in [true, false] {
+            var rejected = false
+            do {
+                _ = try CredentialStore.migrate(
+                    sources: [file], read: { conflict ? [:] : nil }, create: { _ in })
+            } catch { rejected = true }
+            try Expect.isTrue(rejected && FileManager.default.fileExists(atPath: file.path))
+        }
+    }
+
     private static func temporaryFile(_ name: String) -> URL {
         FileManager.default.temporaryDirectory
             .appendingPathComponent("mqb-cred-fail-\(name)-\(UUID().uuidString).json")
@@ -583,6 +635,31 @@ enum SharedStoreExtraTests {
             primaryRemainingRatio: ratio, primaryResetsAt: nil,
             balanceRemaining: nil, balanceUnit: nil,
             secondaryWindows: [], remainingDays: nil, updatedAt: date)
+    }
+
+    static func testVerifiedMigration() throws {
+        let file = temporaryFile("vault-ok")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let example = ["example": ["field": "dummy"]]
+        try write(example, to: file)
+        var saved: CredentialStore.Entries?
+        let entries = try CredentialStore.migrate(
+            sources: [file], read: { saved }, create: { saved = $0 })
+        try Expect.isTrue(entries == example && !FileManager.default.fileExists(atPath: file.path))
+    }
+
+    static func testMigrationFailure() throws {
+        let file = temporaryFile("vault-fail")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try write(["example": ["field": "dummy"]], to: file)
+        for conflict in [true, false] {
+            var rejected = false
+            do {
+                _ = try CredentialStore.migrate(
+                    sources: [file], read: { conflict ? [:] : nil }, create: { _ in })
+            } catch { rejected = true }
+            try Expect.isTrue(rejected && FileManager.default.fileExists(atPath: file.path))
+        }
     }
 
     private static func temporaryFile(_ name: String) -> URL {

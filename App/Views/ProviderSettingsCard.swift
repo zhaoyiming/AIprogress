@@ -310,7 +310,12 @@ struct ProviderSettingsCard: View {
     /// 用户想注销账号、换账号时用这个按钮，删除后需要重新登录。
     private func clearCredential() {
         cancelPendingPersist()
-        CredentialStore.delete(for: providerID)
+        do {
+            try CredentialStore.save(ProviderCredential(), for: providerID)
+        } catch {
+            saveError = error.localizedDescription
+            return
+        }
         // 表单退回「只有默认值」的状态，站点下拉框不会停在空选中。
         credential = ProviderCredential().resolvingDefaults(for: provider.credentialFields)
         testState = .idle
