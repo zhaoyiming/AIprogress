@@ -268,7 +268,8 @@ public enum CredentialStore {
     }
 
     public enum CredentialError: LocalizedError {
-        case storageUnavailable\n        case conflictingCopies
+        case storageUnavailable
+        case conflictingCopies
 
         public var errorDescription: String? {
             switch self {
