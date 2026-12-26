@@ -1,28 +1,28 @@
 # AIprogress
 
-[English](README_en.md) · **简体中文**
+**English** · [简体中文](README_zh.md)
 
-在 Mac 桌面查看 Codex 和 Antigravity 的剩余额度、重置时间，以及 DeepSeek API 余额。支持小号和中号原生小组件。
+See remaining Codex and Antigravity quotas, reset times and your DeepSeek API balance on the Mac desktop. Small and medium widgets use SwiftUI and WidgetKit.
 
-[安装](#安装)　·　[数据来源](#数据来源)　·　[凭据与隐私](#凭据与隐私)　·　[开发与验证](#开发与验证)
+[Install](#install)　·　[Data sources](#data-sources)　·　[Credentials and privacy](#credentials-and-privacy)　·　[Development](#development)
 
-![小号与中号小组件，使用模拟额度和余额](docs/images/widget-preview.png)
+![Small and medium widgets with simulated quotas and balances](docs/images/widget-preview.png)
 
-*预览使用模拟数据。百分比表示剩余额度，横杠表示服务没有返回这个时间窗口的数据。*
+*The preview uses simulated data. Percentages show the remaining quota. A dash means the service did not report that time window.*
 
-## 数据来源
+## Data sources
 
-| 服务 | 显示内容 | 使用前准备 |
-| --- | --- | --- |
-| OpenAI Codex | 5 小时、每周额度与重置时间 | 在本机登录 Codex，主应用通过 `account/rateLimits/read` 查询 |
-| Google Antigravity | Gemini 和 Claude/GPT 共享额度分别显示 | 在本机登录 `agy`，确认 `agy usage --json` 可用 |
-| DeepSeek | API 账户余额 | 在应用内配置 API Key |
+| Service | Display | Requirements |
+|---|---|---|
+| OpenAI Codex | Five-hour and weekly quotas with reset times | Sign in to Codex locally. The app queries `account/rateLimits/read`. |
+| Google Antigravity | Separate Gemini and shared Claude/GPT quotas | Sign in with `agy` and verify `agy usage --json`. |
+| DeepSeek | API account balance | Set your API key in the app. |
 
-“Claude/GPT 共享”指 Antigravity 账户内的额度池，无需单独的 Claude 订阅。项目还保留了 Cursor、Qwen Token Plan、火山引擎和 Qoder 的数据源，可按需启用。
+The shared Claude/GPT pool belongs to Antigravity. No separate Claude subscription is required. Optional providers include Cursor, Qwen Token Plan, Volcengine and Qoder.
 
-## 安装
+## Install
 
-需要 macOS 14 或更高版本，以及带 Swift 6 工具链的完整 Xcode。当前提供源码，供本机编译使用。
+Build from source with macOS 14 or later and a full Xcode installation that includes Swift 6.
 
 ```sh
 git clone https://github.com/zhaoyiming/AIprogress.git
@@ -30,19 +30,19 @@ cd AIprogress
 open AIprogress.xcodeproj
 ```
 
-1. 在 Xcode 的 **Signing & Capabilities** 中，为 `AIprogress` 和 `QuotaWidget` 两个 target 选择自己的同一个开发团队。仓库没有预填签名信息。
-2. 回到终端，在仓库目录运行 `LOCAL_COMPACT=1 ./scripts/install.sh`。脚本按本机架构构建、验证签名并安装到 `/Applications`。更新时请先退出旧版 AIprogress。
-3. 在应用中启用需要的数据源。右键点按桌面，选择**编辑小组件**，搜索 **AIprogress** 并添加。
+1. In **Signing & Capabilities**, choose the same development team for `AIprogress` and `QuotaWidget`. No team is preset.
+2. Quit an older copy before updating. From the repository root, run `LOCAL_COMPACT=1 ./scripts/install.sh`. The script builds for your Mac, verifies signatures and installs to `/Applications`.
+3. Enable providers in the app. Right-click the desktop, select **Edit Widgets**, then search for **AIprogress**.
 
-启用 Codex 或 Antigravity 后，关闭窗口会保留主应用在后台运行，约每 5 分钟尝试刷新。按 ⌘Q 完全退出会暂停这两项查询。小组件实际显示更新的时间还取决于 macOS 的调度。
+With Codex or Antigravity enabled, closing the window keeps the app running in the background. It attempts to refresh about every five minutes. Pressing ⌘Q pauses both queries. macOS schedules visible widget updates.
 
-## 凭据与隐私
+## Credentials and privacy
 
-- Codex 和 Antigravity 使用本机已登录的命令行工具。小组件读取整理后的额度快照。
-- 手动输入的 API Key 和 Cookie 会以**未加密的 JSON** 存在本机小组件容器的 `credentials.json`，文件权限为 `0600`。同一用户权限下的程序仍可能读取它。请勿将该文件、登录凭据或含真实余额的截图提交到仓库或 Issue。
-- 查询时各数据源会访问对应服务。预览脚本使用虚构数据，无需登录。
+- Codex and Antigravity use authenticated local command-line tools. The widget reads quota snapshots.
+- The app stores manually entered API keys and cookies in **unencrypted JSON** in the widget container's `credentials.json`, mode `0600`. Other programs running as your account may read it. Keep credentials and real balance screenshots out of commits and issues.
+- Each provider contacts its service. The preview script uses simulated data and requires no login.
 
-## 开发与验证
+## Development
 
 ```sh
 ./scripts/test.sh
@@ -51,8 +51,8 @@ LOCAL_COMPACT=1 NO_SIGN=1 ./scripts/build.sh
 ./scripts/widget-preview.sh
 ```
 
-`swift build` 编译共享模块 QuotaCore。`build.sh` 构建完整应用和扩展，输出到 `dist/AIprogress.app`。未签名构建仅用于编译验证，实际添加小组件需要签名。预览图由 `scripts/WidgetPreview/main.swift` 渲染。
+`swift build` compiles QuotaCore. `build.sh` builds the app and extension in `dist/AIprogress.app`. Unsigned builds only check compilation. Installing the widget requires signing. [Preview source](scripts/WidgetPreview/main.swift)
 
-## 致谢与许可
+## Credits and license
 
-本项目基于沈凯（skysh3n）的 [ModelQuotaBar](https://github.com/skysh3n/ModelQuotaBar/tree/19b668a6009c0762392c54df67d8596349a5c44e)，加入了 Codex 和 Antigravity 额度查询、组合小组件和轻量构建选项。保留原作者版权声明，按 [MIT 许可证](LICENSE) 发布。
+Based on [ModelQuotaBar](https://github.com/skysh3n/ModelQuotaBar/tree/19b668a6009c0762392c54df67d8596349a5c44e) by Shen Kai (skysh3n). This version adds Codex and Antigravity queries, combined widgets and compact builds. Original copyright notices are retained under the [MIT license](LICENSE).
